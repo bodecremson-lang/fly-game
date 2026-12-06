@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✈️ Flight Simulator - Google Earth Edition</title>
+    
+    <!-- CesiumJS - 1.115 (stable, no skyBox/skyAtmosphere regressions) -->
+    <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css">
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+    
+    <!-- Three.js ES Modules -->
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.165/build/three.module.js"
+      }
+    }
+    </script>
+    
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="loading">
+        <div class="spinner"></div>
+        <div class="loading-text">Flight Simulator</div>
+        <div class="loading-sub">جاري تحميل الخرائط...</div>
+    </div>
+    
+    <div id="cesiumContainer"></div>
+    
+    <!-- HUD Overlay - Modern Grid Layout -->
+    <div class="hud" id="hud">
+        <!-- Top Left: Flight Data -->
+        <div class="panel top-left">
+            <div class="flight-data">
+                <span class="label">سرعة جوية</span>
+                <span class="value" id="airspeed">0</span>
+                <span class="label">KT</span>
+                
+                <span class="label">سرعة أرضية</span>
+                <span class="value" id="groundspeed">0</span>
+                <span class="label">KT</span>
+                
+                <span class="label">ارتفاع</span>
+                <span class="value" id="altitude">0</span>
+                <span class="label">FT</span>
+                
+                <span class="label">عمودي</span>
+                <span class="value" id="vs">0</span>
+                <span class="label">FT/MIN</span>
+            </div>
+        </div>
+        
+        <!-- Top Center: Heading + Throttle -->
+        <div class="panel top-center heading-throttle">
+            <div class="heading-display">
+                <span class="heading-value" id="heading">000</span>
+                <span class="heading-unit">° MAG</span>
+            </div>
+            <div class="throttle-vertical">
+                <div class="throttle-track">
+                    <div class="throttle-fill" id="throttleFill" style="height: 30%;"></div>
+                    <div class="throttle-tick" style="bottom: 0%;" data-val="0"></div>
+                    <div class="throttle-tick" style="bottom: 25%;" data-val="25"></div>
+                    <div class="throttle-tick" style="bottom: 50%;" data-val="50"></div>
+                    <div class="throttle-tick" style="bottom: 75%;" data-val="75"></div>
+                    <div class="throttle-tick" style="bottom: 100%;" data-val="100"></div>
+                </div>
+                <div class="throttle-value" id="throttleVal">30%</div>
+            </div>
+        </div>
+        
+        <!-- Top Right: Camera Mode -->
+        <div class="panel top-right camera-mode">
+            <div class="mode-badge">
+                <span class="mode-dot"></span>
+                <span id="cameraMode">CHASE</span>
+            </div>
+        </div>
+        
+        <!-- Mid Left: Empty (reserved) -->
+        <div class="panel mid-left" style="min-height: 100px;"></div>
+        
+        <!-- Mid Center: Artificial Horizon + Compass -->
+        <div class="panel mid-center horizon-container">
+            <div class="attitude-indicator" id="attitudeIndicator">
+                <div class="attitude-inner" id="attitudeInner">
+                    <div class="sky"></div>
+                    <div class="ground"></div>
+                    <div class="horizon-line"></div>
+                    <div class="pitch-ladder" id="pitchLadder"></div>
+                    <div class="roll-scale" id="rollScale"></div>
+                    <div class="roll-indicator" id="rollIndicator"></div>
+                    <div class="aircraft-symbol">
+                        <div class="aircraft-wings"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="compass">
+                <div class="compass-track">
+                    <div class="compass-rose" id="compassRose"></div>
+                    <div class="compass-lubber"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Mid Right: Empty (reserved) -->
+        <div class="panel mid-right" style="min-height: 100px;"></div>
+        
+        <!-- Bottom Left: Status -->
+        <div class="panel bot-left status-grid">
+            <span class="label">جاذبية</span>
+            <span class="value" id="gforce">1.0</span>
+            <span class="label">G</span>
+            
+            <span class="label">زاوية هجوم</span>
+            <span class="value" id="aoa">0.0</span>
+            <span class="label">°</span>
+            
+            <div class="position-display" id="position">جاري التحديد...</div>
+        </div>
+        
+        <!-- Bottom Center: Empty -->
+        <div class="panel bot-center" style="min-width: 200px;"></div>
+        
+        <!-- Bottom Right: Empty -->
+        <div class="panel bot-right" style="min-width: 200px;"></div>
+    </div>
+    
+    <!-- Crosshair -->
+    <div class="crosshair" id="crosshair">
+        <div class="crosshair-ring"></div>
+    </div>
+    
+    <!-- Controls Panel -->
+    <div class="controls-panel" id="controlsPanel">
+        <button class="controls-toggle" id="controlsToggle" aria-label="Show controls">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/>
+            </svg>
+        </button>
+        <div class="controls-content">
+            <div class="control-row">
+                <span class="control-desc">الطيران بالماوس</span>
+                <span class="control-key">Right Click + Move</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">أنف لأعلى / لأسفل</span>
+                <span class="control-key">W / S</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">ميل يمين / يسار</span>
+                <span class="control-key">A / D</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">Yaw يمين / يسار</span>
+                <span class="control-key">E / Q</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">زيادة / نقص الدفع</span>
+                <span class="control-key">Shift / Ctrl</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">عجلة الماوس للدفع</span>
+                <span class="control-key">Wheel (أثناء Right Click)</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">تبديل الكاميرا</span>
+                <span class="control-key">C</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">فرامل جوية</span>
+                <span class="control-key">Space</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">إعادة تعيين</span>
+                <span class="control-key">R</span>
+            </div>
+            <div class="control-row">
+                <span class="control-desc">تسريع / إبطاء الوقت</span>
+                <span class="control-key">+ / -</span>
+            </div>
+        </div>
+    </div>
+    
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>
