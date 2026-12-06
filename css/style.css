@@ -1,0 +1,185 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body, #cesiumContainer { width: 100%; height: 100%; overflow: hidden; background: #0a0f1a; }
+#cesiumContainer { position: relative; }
+
+/* ===== CSS Variables ===== */
+:root {
+    --bg-dark: rgba(10, 15, 26, 0.85);
+    --bg-card: rgba(15, 22, 38, 0.9);
+    --border: rgba(0, 212, 170, 0.3);
+    --border-bright: rgba(0, 212, 170, 0.6);
+    --accent: #00d4aa;
+    --accent-dim: rgba(0, 212, 170, 0.4);
+    --accent-glow: rgba(0, 212, 170, 0.6);
+    --text: #e8f4f0;
+    --text-dim: #8aa8a0;
+    --warning: #ff6b4a;
+    --caution: #ffcc00;
+    --danger: #ff3366;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --transition: 0.2s ease;
+    --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    --shadow-glow: 0 0 24px rgba(0, 212, 170, 0.15);
+}
+
+/* ===== HUD Container ===== */
+.hud {
+    position: absolute; inset: 0; pointer-events: none;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text);
+    display: grid;
+    grid-template-areas:
+        "top-left top-center top-right"
+        "mid-left mid-center mid-right"
+        "bot-left bot-center bot-right";
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: 280px 1fr 280px;
+    padding: 24px;
+    gap: 16px;
+}
+
+/* ===== Glass Panel ===== */
+.panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: var(--shadow), var(--shadow-glow);
+    padding: 16px 20px;
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+.panel:hover { border-color: var(--border-bright); box-shadow: var(--shadow), 0 0 32px rgba(0, 212, 170, 0.2); }
+
+/* ===== Panel Positions ===== */
+.top-left { grid-area: top-left; align-self: start; }
+.top-center { grid-area: top-center; align-self: start; justify-self: center; }
+.top-right { grid-area: top-right; align-self: start; }
+.mid-left { grid-area: mid-left; align-self: center; }
+.mid-center { grid-area: mid-center; align-self: center; justify-self: center; }
+.mid-right { grid-area: mid-right; align-self: center; }
+.bot-left { grid-area: bot-left; align-self: end; }
+.bot-center { grid-area: bot-center; align-self: end; justify-self: center; }
+.bot-right { grid-area: bot-right; align-self: end; }
+
+/* ===== Typography ===== */
+.label { font-family: 'Space Grotesk', sans-serif; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); }
+.value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); text-shadow: 0 0 16px var(--accent-glow); }
+.value.warning { color: var(--warning); text-shadow: 0 0 16px rgba(255, 107, 74, 0.5); }
+.value.caution { color: var(--caution); text-shadow: 0 0 16px rgba(255, 204, 0, 0.5); }
+.value.danger { color: var(--danger); text-shadow: 0 0 16px rgba(255, 51, 102, 0.5); }
+
+/* ===== Top Left: Flight Data ===== */
+.flight-data { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; }
+.flight-data .label { justify-self: end; }
+.flight-data .value { justify-self: start; min-width: 80px; text-align: right; }
+
+/* ===== Top Center: Heading + Throttle ===== */
+.heading-throttle { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 200px; }
+.heading-display { display: flex; align-items: baseline; gap: 8px; }
+.heading-value { font-size: 42px; font-weight: 700; color: var(--text); letter-spacing: 0.05em; }
+.heading-unit { font-size: 12px; color: var(--text-dim); font-weight: 500; }
+
+/* ===== Throttle Vertical ===== */
+.throttle-vertical { width: 56px; height: 220px; position: relative; }
+.throttle-track { width: 100%; height: 100%; background: linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.3)); border: 1px solid var(--border); border-radius: 28px; overflow: hidden; position: relative; }
+.throttle-fill { width: 100%; height: 30%; background: linear-gradient(180deg, var(--accent), #00b894); border-radius: 27px; transition: height 0.15s ease-out; box-shadow: inset 0 0 16px rgba(0, 212, 170, 0.3); position: absolute; bottom: 0; }
+.throttle-tick { position: absolute; left: -12px; right: -12px; height: 1px; background: var(--border); }
+.throttle-tick::after { content: attr(data-val); position: absolute; right: -38px; top: -7px; font-size: 10px; color: var(--text-dim); font-weight: 500; font-family: 'Space Grotesk', sans-serif; }
+.throttle-value { text-align: center; margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--accent); font-family: 'Space Grotesk', sans-serif; }
+
+/* ===== Artificial Horizon (Center Bottom) ===== */
+.horizon-container { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.attitude-indicator {
+    width: 240px; height: 240px; border-radius: 50%;
+    border: 2px solid var(--border);
+    overflow: hidden; position: relative;
+    background: #0d1522;
+    box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(0, 212, 170, 0.1);
+}
+.attitude-inner { position: absolute; inset: 0; transform-origin: center; }
+.sky { position: absolute; top: 0; left: 0; right: 0; height: 50%; background: linear-gradient(180deg, #1a3a5c 0%, #0d253d 100%); }
+.ground { position: absolute; bottom: 0; left: 0; right: 0; height: 50%; background: linear-gradient(0deg, #2d2218 0%, #1a140d 100%); }
+.horizon-line { position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); top: 50%; transform: translateY(-50%); box-shadow: 0 0 8px var(--accent); }
+.pitch-ladder { position: absolute; left: 20px; right: 20px; top: 0; bottom: 0; }
+.pitch-mark { position: absolute; left: 0; right: 0; height: 1px; border-top: 1px dashed rgba(255,255,255,0.15); }
+.pitch-mark::before { content: attr(data-val); position: absolute; right: -50px; top: -8px; font-size: 10px; color: var(--text-dim); font-weight: 500; font-family: 'Space Grotesk', sans-serif; white-space: nowrap; }
+.pitch-mark.major { border-top-style: solid; border-top-width: 2px; opacity: 0.8; }
+.pitch-mark.major::before { color: var(--accent); font-weight: 600; }
+.roll-indicator { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 16px solid var(--accent); filter: drop-shadow(0 0 8px var(--accent)); z-index: 10; }
+.roll-scale { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: 160px; height: 160px; border-radius: 50%; border: 1px dashed var(--border); pointer-events: none; }
+.roll-tick { position: absolute; top: 0; left: 50%; width: 1px; height: 10px; background: var(--border); transform-origin: bottom center; }
+.roll-tick:nth-child(1) { transform: translateX(-50%) rotate(-60deg) translateY(-80px); }
+.roll-tick:nth-child(2) { transform: translateX(-50%) rotate(-30deg) translateY(-80px); }
+.roll-tick:nth-child(3) { transform: translateX(-50%) rotate(30deg) translateY(-80px); }
+.roll-tick:nth-child(4) { transform: translateX(-50%) rotate(60deg) translateY(-80px); }
+.roll-tick.major { height: 16px; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.aircraft-symbol { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; pointer-events: none; z-index: 5; }
+.aircraft-symbol::before { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 2px; height: 50px; background: var(--accent); box-shadow: 0 0 12px var(--accent); border-radius: 1px; }
+.aircraft-symbol::after { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50px; height: 2px; background: var(--accent); box-shadow: 0 0 12px var(--accent); border-radius: 1px; }
+.aircraft-wings { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 60px; height: 4px; background: linear-gradient(90deg, transparent, var(--accent), transparent); border-radius: 2px; box-shadow: 0 0 12px var(--accent); }
+
+/* ===== Compass ===== */
+.compass { width: 320px; height: 72px; position: relative; }
+.compass-track { position: absolute; inset: 0; overflow: hidden; border-radius: 36px; background: linear-gradient(180deg, rgba(0,0,0,0.5), rgba(0,0,0,0.2)); border: 1px solid var(--border); }
+.compass-rose { position: absolute; top: 0; height: 100%; display: flex; transition: transform 0.08s linear; will-change: transform; }
+.compass-tick { width: 40px; text-align: center; padding-top: 8px; font-size: 11px; font-weight: 500; color: var(--text-dim); font-family: 'Space Grotesk', sans-serif; }
+.compass-tick.major { color: var(--accent); font-weight: 700; font-size: 13px; }
+.compass-tick.major::after { content: attr(data-dir); display: block; margin-top: 2px; font-size: 9px; opacity: 0.7; }
+.compass-lubber { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-bottom: 18px solid var(--accent); z-index: 10; filter: drop-shadow(0 2px 8px rgba(0, 212, 170, 0.5)); }
+.compass-lubber::before { content: ''; position: absolute; left: -6px; top: 14px; width: 12px; height: 12px; background: var(--bg-card); border: 2px solid var(--accent); border-radius: 50%; box-shadow: 0 0 12px var(--accent); }
+
+/* ===== Bottom Left: Status ===== */
+.status-grid { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; }
+.status-grid .label { justify-self: end; }
+.status-grid .value { justify-self: start; min-width: 70px; text-align: right; font-size: 16px; }
+.position-display { grid-column: 1 / -1; font-size: 11px; color: var(--text-dim); text-align: center; padding-top: 4px; font-family: 'Space Grotesk', sans-serif; letter-spacing: 0.02em; }
+
+/* ===== Top Right: Camera Mode ===== */
+.camera-mode { text-align: right; }
+.mode-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; background: linear-gradient(135deg, rgba(0,212,170,0.15), rgba(0,212,170,0.05)); border: 1px solid var(--border); border-radius: 100px; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; color: var(--accent); }
+.mode-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; box-shadow: 0 0 8px var(--accent); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* ===== Crosshair ===== */
+.crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 48px; height: 48px; pointer-events: none; opacity: 0; transition: opacity 0.3s, transform 0.1s; z-index: 50; }
+.crosshair.active { opacity: 0.7; }
+.crosshair::before, .crosshair::after { content: ''; position: absolute; background: var(--accent); box-shadow: 0 0 8px var(--accent); border-radius: 1px; }
+.crosshair::before { width: 1.5px; height: 28px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.crosshair::after { width: 28px; height: 1.5px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.crosshair-ring { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border: 1.5px solid var(--accent); border-radius: 50%; opacity: 0.5; box-shadow: 0 0 16px rgba(0,212,170,0.3); }
+
+/* ===== Loading Screen ===== */
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0a0f1a; z-index: 1000; font-family: 'Space Grotesk', sans-serif; color: var(--text); gap: 24px; }
+.spinner { width: 56px; height: 56px; border: 3px solid rgba(0,212,170,0.15); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 16px; font-weight: 500; color: var(--text-dim); }
+.loading-sub { font-size: 12px; color: var(--text-dim); opacity: 0.6; }
+
+/* ===== Controls Help (Modern) ===== */
+.controls-panel { position: fixed; bottom: 24px; right: 24px; z-index: 50; pointer-events: auto; }
+.controls-toggle { width: 48px; height: 48px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: var(--transition); box-shadow: var(--shadow); }
+.controls-toggle:hover { border-color: var(--border-bright); transform: scale(1.05); }
+.controls-toggle svg { width: 20px; height: 20px; stroke: var(--accent); }
+.controls-content { position: absolute; bottom: 64px; right: 0; width: 280px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow), var(--shadow-glow); opacity: 0; visibility: hidden; transform: translateY(12px); transition: all 0.3s ease; }
+.controls-panel.open .controls-content { opacity: 1; visibility: visible; transform: translateY(0); }
+.control-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.control-row:last-child { border-bottom: none; }
+.control-key { display: inline-flex; align-items: center; gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; background: rgba(0,212,170,0.1); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; color: var(--accent); font-weight: 500; }
+.control-desc { color: var(--text-dim); font-family: 'Space Grotesk', sans-serif; }
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+    .hud { grid-template-columns: 1fr; grid-template-areas: "top-left" "top-center" "top-right" "mid-center" "bot-left" "bot-center" "bot-right"; padding: 16px; gap: 12px; }
+    .attitude-indicator { width: 200px; height: 200px; }
+    .compass { width: 280px; }
+    .controls-panel { display: none; }
+}
+
+/* ===== Reduced Motion ===== */
+@media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    .compass-rose { transition: none; }
+}
