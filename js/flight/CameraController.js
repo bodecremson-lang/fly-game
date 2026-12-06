@@ -207,4 +207,77 @@ export class CameraController {
     updateTopDown(cartesian, orient, dt) {
         try {
             this.camera.setView({
-                destination: new Cesium.Cartesian3(cartesian.x, cartesian.y, cartesian
+                destination: new Cesium.Cartesian3(cartesian.x, cartesian.y, cartesian.z + 500),
+                orientation: {
+                    heading: orient.heading,
+                    pitch: -Math.PI / 2,
+                    roll: 0
+                }
+            });
+        } catch (e) {
+            console.error('Camera topdown error:', e);
+        }
+    }
+    
+    setTowerPosition() {
+        try {
+            const pos = this.flightController.getPositionCartographic();
+            this.towerPosition = Cesium.Cartesian3.fromRadians(
+                pos.longitude, pos.latitude, pos.height + 50
+            );
+        } catch (e) {
+            console.error('Camera tower setup error:', e);
+        }
+    }
+    
+    updateTower(cartesian, dt) {
+        try {
+            if (!this.towerPosition) this.setTowerPosition();
+            const heading = Math.atan2(cartesian.y - this.towerPosition.y, cartesian.x - this.towerPosition.x);
+            this.camera.setView({
+                destination: this.towerPosition,
+                orientation: {
+                    heading: heading,
+                    pitch: -Math.PI / 6,
+                    roll: 0
+                }
+            });
+        } catch (e) {
+            console.error('Camera tower error:', e);
+        }
+    }
+    
+    _eulerToQuat(pitch, heading, roll) {
+        try {
+            const cr = Math.cos(roll * 0.5), sr = Math.sin(roll * 0.5);
+            const cp = Math.cos(pitch * 0.5), sp = Math.sin(pitch * 0.5);
+            const cy = Math.cos(heading * 0.5), sy = Math.sin(heading * 0.5);
+            return {
+                w: cr*cp*cy + sr*sp*sy,
+                x: sr*cp*cy - cr*sp*sy,
+                y: cr*sp*cy + sr*cp*sy,
+                z: cr*cp*sy - sr*sp*cy
+            };
+        } catch (e) {
+            console.error('Quaternion error:', e);
+            return { w: 1, x: 0, y: 0, z: 0 };
+        }
+    }
+    
+    _quatRotate(q, v) {
+        try {
+            const qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+            const tx = 2 * (qy * v.z - qz * v.y);
+            const ty = 2 * (qz * v.x - qx * v.z);
+            const tz = 2 * (qx * v.y - qy * v.x);
+            return { 
+                x: v.x + qw * tx + qy * tz - qz * ty, 
+                y: v.y + qw * ty + qz * tx - qx * tz, 
+                z: v.z + qw * tz + qx * ty - qy * tx 
+            };
+        } catch (e) {
+            console.error('Quat rotate error:', e);
+            return v;
+        }
+    }
+}
